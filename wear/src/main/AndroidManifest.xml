@@ -43,6 +43,11 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:label="@string/settings_title" />
+
         <!-- Respuestas que llegan con la app cerrada → notificación -->
         <service
             android:name=".AnswerListenerService"

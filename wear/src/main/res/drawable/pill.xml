@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Botones de texto (Ajustes): pastilla con el panel y borde de Prisma -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <shape android:shape="rectangle">
+            <solid android:color="#272B55" />
+            <stroke android:width="1dp" android:color="@color/prisma_violet" />
+            <corners android:radius="999dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/prisma_panel" />
+            <stroke android:width="1dp" android:color="@color/prisma_border" />
+            <corners android:radius="999dp" />
+        </shape>
+    </item>
+</selector>

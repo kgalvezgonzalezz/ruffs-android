@@ -19,8 +19,8 @@ android {
     applicationId = "com.ruffs.companion"   // igual que la app del teléfono
     minSdk = 30                              // Wear OS 3 o superior (Wear OS 5 = Android 14)
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = 2
+    versionName = "1.1"
   }
 
   signingConfigs {

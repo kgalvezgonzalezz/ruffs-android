@@ -75,11 +75,22 @@ respondiendo, grabando o hablando); los avisos los trae la sincronización nativ
 
 `RUFFS-Reloj.apk` (módulo `wear/`): pregúntale a RUFFS por voz desde la muñeca. Funciona
 en relojes con **Wear OS 3, 4 o 5** emparejados con un teléfono Android que tenga la app de
-RUFFS **1.3 o superior** (el reloj no habla directo con tu PC: el teléfono le pasa la
+RUFFS **1.4 o superior** (el reloj no habla directo con tu PC: el teléfono le pasa la
 pregunta a tu RUFFS con tu sesión y le devuelve la respuesta).
 
 - **Hablar**: abre el micrófono; mantén pulsado para escribir. La respuesta se ve como
-  texto (se desplaza con la corona) y, si el reloj tiene parlante, se lee en voz alta.
+  texto (se desplaza con la corona) y se lee en voz alta. Toca la respuesta para oírla
+  otra vez (o para callarla).
+- Mientras RUFFS piensa, la pantalla se queda encendida (si se apagara, Wear OS volvería
+  a la esfera). Si una respuesta se pierde por el camino, el reloj se la vuelve a pedir
+  al teléfono.
+- **⚙ Ajustes** (al final de la pantalla):
+  - **Sincronizar**: prueba toda la cadena y dice qué falla: teléfono conectado, app de
+    RUFFS del teléfono, tu PC, la sesión y la voz del reloj.
+  - **Voz**: automática (la del reloj; si el reloj no tiene voz instalada, el teléfono lee
+    la respuesta y le manda el audio), del reloj o del teléfono. También la velocidad y
+    «Probar voz».
+  - Pantalla encendida al pensar, leer respuestas sí/no y borrar historial.
 - **Tile** (pantalla rápida junto a la esfera): última respuesta y botón «Hablar».
 - **Acceso en la esfera** (complicación «Hablar con RUFFS»), si tu esfera lo permite.
 - Las preguntas van al chat «Reloj» de RUFFS, en modo agente (recordatorios, calendario,
@@ -89,7 +100,7 @@ pregunta a tu RUFFS con tu sesión y le devuelve la respuesta).
 
 Se instala una sola vez desde el PC, por Wi-Fi:
 
-1. **Teléfono**: instala RUFFS 1.3 o superior (o actualiza desde la app).
+1. **Teléfono**: instala RUFFS 1.4 o superior (o actualiza desde la app).
 2. **Reloj → modo desarrollador**: Ajustes → Sistema → Acerca de → Versiones → toca
    «Número de compilación» 7 veces.
 3. **Reloj → depuración por Wi-Fi**: Ajustes → Opciones para desarrolladores → activa
@@ -118,6 +129,19 @@ Se instala una sola vez desde el PC, por Wi-Fi:
 4. En el teléfono usa una app que instale APKs en relojes por depuración inalámbrica
    (por ejemplo «Wear Installer 2» en Play Store): vincúlala con el código de
    «Vincular nuevo dispositivo» del reloj y elige `RUFFS-Reloj.apk`.
+
+Para actualizar el reloj se repite lo mismo con el APK nuevo (se instala encima y conserva
+los ajustes). Después abre RUFFS en el reloj → ⚙ Ajustes → **Sincronizar**.
+
+### Si algo falla
+
+Abre ⚙ Ajustes → **Sincronizar** en el reloj; cada línea con ✗ dice qué revisar:
+
+- *Teléfono no conectado*: Bluetooth del reloj, y que el teléfono esté cerca.
+- *Conectado, pero sin la app de RUFFS 1.4*: actualiza la app del teléfono y ábrela una vez.
+- *Tu PC no responde*: RUFFS apagado en el PC, o el teléfono fuera de tu red / Tailscale.
+- *Falta iniciar sesión*: abre la app del teléfono e inicia sesión.
+- *El reloj no tiene voz instalada*: con «Voz: automática» se usa la del teléfono.
 
 ## Compilar
 

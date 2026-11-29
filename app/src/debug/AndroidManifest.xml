@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solo compilaciones de prueba: el simulador del reloj se puede llamar con adb. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <receiver
+            android:name="com.ruffs.companion.WatchRelayDebugReceiver"
+            android:exported="true"
+            tools:replace="android:exported" />
+    </application>
+</manifest>

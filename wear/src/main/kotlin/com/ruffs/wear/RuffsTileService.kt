@@ -1,6 +1,6 @@
 package com.ruffs.wear
 
-import androidx.concurrent.futures.ResolvableFuture
+import androidx.concurrent.futures.CallbackToFutureAdapter
 import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.ColorBuilders.argb
 import androidx.wear.protolayout.DimensionBuilders.dp
@@ -21,6 +21,13 @@ import com.google.common.util.concurrent.ListenableFuture
  * «Hablar» que abre RUFFS ya escuchando.
  */
 class RuffsTileService : TileService() {
+
+    companion object {
+        /** Pedir al reloj que vuelva a dibujar el tile (nunca debe cerrar la app). */
+        fun refresh(ctx: android.content.Context) {
+            runCatching { getUpdater(ctx).requestUpdate(RuffsTileService::class.java) }
+        }
+    }
 
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> {
         val tile = TileBuilders.Tile.Builder()
@@ -47,7 +54,8 @@ class RuffsTileService : TileService() {
         val last = WatchLink.history(this).firstOrNull()
         val lastText = when {
             last == null -> getString(R.string.tile_empty)
-            last.answer == null -> getString(R.string.thinking)
+            last.answer == null && last.id == WatchLink.pendingId(this) -> getString(R.string.thinking)
+            last.answer == null -> getString(R.string.lost_short)
             else -> last.answer
         }
         val open = ActionBuilders.LaunchAction.Builder()
@@ -127,5 +135,5 @@ class RuffsTileService : TileService() {
             )
             .build()
 
-    private fun <T> done(value: T): ListenableFuture<T> = ResolvableFuture.create<T>().also { it.set(value) }
+    private fun <T> done(value: T): ListenableFuture<T> = CallbackToFutureAdapter.getFuture { it.set(value); "ruffs-tile" }
 }

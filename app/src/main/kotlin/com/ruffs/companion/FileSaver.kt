@@ -145,6 +145,7 @@ class FileSaver(private val context: Context) {
         }
     }
 
+    @androidx.annotation.RequiresApi(29)   // solo se llama con Android 10+
     private fun publishMediaStore(src: File, name: String, mime: String): Uri {
         val resolver = context.contentResolver
         val values = ContentValues().apply {

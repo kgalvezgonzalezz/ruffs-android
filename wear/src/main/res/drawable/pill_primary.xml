@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Botón principal (Sincronizar): degradado violeta → cian de Prisma -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="false">
+        <shape android:shape="rectangle">
+            <solid android:color="#1A1D3D" />
+            <corners android:radius="999dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:angle="0" android:endColor="@color/prisma_cyan" android:startColor="@color/prisma_violet" />
+            <corners android:radius="999dp" />
+        </shape>
+    </item>
+</selector>
