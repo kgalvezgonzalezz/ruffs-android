@@ -19,8 +19,8 @@ android {
     applicationId = "com.ruffs.companion"
     minSdk = 26
     targetSdk = 36
-    versionCode = 3
-    versionName = "1.2"
+    versionCode = 4
+    versionName = "1.3"
 
     // Palabra de activación sin conexión (Vosk): solo los procesadores de teléfonos
     // reales y del emulador de 64 bits.
@@ -76,6 +76,8 @@ dependencies {
   implementation(libs.play.services.code.scanner)
   implementation(libs.androidx.biometric)
   implementation(libs.androidx.work.runtime.ktx)
+  // Reloj (Wear OS): recibir sus preguntas
+  implementation(libs.play.services.wearable)
   // Vosk + JNA como AAR (las librerías nativas van dentro)
   implementation(libs.vosk.android) { artifact { type = "aar" } }
   implementation(libs.jna) { artifact { type = "aar" } }

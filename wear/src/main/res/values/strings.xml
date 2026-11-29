@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RUFFS</string>
+    <string name="talk">Hablar</string>
+    <string name="talk_long">Hablar con RUFFS</string>
+    <string name="complication_label">Hablar con RUFFS</string>
+    <string name="ask_label">¿Qué le pregunto a RUFFS?</string>
+    <string name="hint">Toca y pregúntale algo.</string>
+    <string name="sending">Enviando…</string>
+    <string name="thinking">Pensando…</string>
+    <string name="timeout">RUFFS tarda. Te aviso cuando responda.</string>
+    <string name="no_phone">No encuentro tu teléfono. Tenlo cerca, con la app de RUFFS.</string>
+    <string name="send_failed">No se pudo enviar: %1$s</string>
+    <string name="no_input">Este reloj no tiene dictado ni teclado.</string>
+    <string name="error_title">No se pudo responder</string>
+    <string name="speak_on">🔊 Leer respuestas: sí</string>
+    <string name="speak_off">🔈 Leer respuestas: no</string>
+    <string name="tile_empty">Pregúntale algo a RUFFS desde tu muñeca.</string>
+    <string name="channel_answers">Respuestas de RUFFS</string>
+</resources>

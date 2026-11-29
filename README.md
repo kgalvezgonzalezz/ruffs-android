@@ -13,6 +13,9 @@ portapapeles, compartir y descargas a `Descargas/RUFFS`.
 2. Si Android lo pide, permite instalar apps de esa fuente.
 3. Abre RUFFS y sigue el primer inicio.
 
+**¿Tienes un reloj con Wear OS?** Descarga también **`RUFFS-Reloj.apk`** para hablarle a RUFFS
+desde la muñeca: ver [Reloj (Wear OS)](#reloj-wear-os).
+
 Necesitas tu propio servidor RUFFS funcionando en un PC y, para usarlo fuera de
 casa, [Tailscale](https://tailscale.com/download) en el PC y en el teléfono.
 
@@ -67,6 +70,54 @@ Mantén pulsado el icono → **Opciones**. Todo es opcional:
 
 Batería: en segundo plano la página de RUFFS se pausa a los 30 s (salvo si está
 respondiendo, grabando o hablando); los avisos los trae la sincronización nativa.
+
+## Reloj (Wear OS)
+
+`RUFFS-Reloj.apk` (módulo `wear/`): pregúntale a RUFFS por voz desde la muñeca. Funciona
+en relojes con **Wear OS 3, 4 o 5** emparejados con un teléfono Android que tenga la app de
+RUFFS **1.3 o superior** (el reloj no habla directo con tu PC: el teléfono le pasa la
+pregunta a tu RUFFS con tu sesión y le devuelve la respuesta).
+
+- **Hablar**: abre el micrófono; mantén pulsado para escribir. La respuesta se ve como
+  texto (se desplaza con la corona) y, si el reloj tiene parlante, se lee en voz alta.
+- **Tile** (pantalla rápida junto a la esfera): última respuesta y botón «Hablar».
+- **Acceso en la esfera** (complicación «Hablar con RUFFS»), si tu esfera lo permite.
+- Las preguntas van al chat «Reloj» de RUFFS, en modo agente (recordatorios, calendario,
+  búsquedas…). Las respuestas que llegan con la app cerrada salen como notificación.
+
+### Instalar en el reloj (sin Play Store)
+
+Se instala una sola vez desde el PC, por Wi-Fi:
+
+1. **Teléfono**: instala RUFFS 1.3 o superior (o actualiza desde la app).
+2. **Reloj → modo desarrollador**: Ajustes → Sistema → Acerca de → Versiones → toca
+   «Número de compilación» 7 veces.
+3. **Reloj → depuración por Wi-Fi**: Ajustes → Opciones para desarrolladores → activa
+   «Depuración ADB» y «Depuración inalámbrica». El reloj y el PC deben estar en la misma
+   red Wi-Fi (no basta con Bluetooth).
+4. En «Depuración inalámbrica» toca **«Vincular nuevo dispositivo»**: muestra una IP:puerto
+   y un código de 6 dígitos. En el PC:
+   ```
+   adb pair IP:PUERTO_DE_VINCULACION CODIGO
+   adb connect IP:PUERTO
+   adb install RUFFS-Reloj.apk
+   ```
+   (el segundo puerto es el que aparece en la pantalla principal de «Depuración inalámbrica»).
+5. Desactiva la depuración al terminar (ahorra batería).
+6. **Tile**: desde la esfera desliza a la izquierda hasta el final → «+» → RUFFS.
+   **Esfera**: mantén pulsada la esfera → Personalizar → toca una complicación → RUFFS.
+
+`adb` viene con el SDK de Android (`platform-tools`).
+
+### Sin PC: desde el teléfono
+
+1. Descarga `RUFFS-Reloj.apk` en el teléfono (desde [Releases](../../releases/latest)).
+2. Conecta el reloj al **mismo Wi-Fi** que el teléfono (o al punto de acceso del teléfono).
+3. En el reloj activa el modo desarrollador, «Depuración ADB» y «Depuración inalámbrica»
+   (pasos 2 y 3 de arriba).
+4. En el teléfono usa una app que instale APKs en relojes por depuración inalámbrica
+   (por ejemplo «Wear Installer 2» en Play Store): vincúlala con el código de
+   «Vincular nuevo dispositivo» del reloj y elige `RUFFS-Reloj.apk`.
 
 ## Compilar
 

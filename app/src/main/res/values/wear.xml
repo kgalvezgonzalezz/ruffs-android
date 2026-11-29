@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El reloj busca un teléfono con esta capacidad para mandarle las preguntas. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@array/android_wear_capabilities">
+    <string-array name="android_wear_capabilities">
+        <item>ruffs_phone</item>
+    </string-array>
+</resources>

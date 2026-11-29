@@ -6,6 +6,7 @@
 .DS_Store
 /build/
 /app/build/
+/wear/build/
 /captures/
 .externalNativeBuild/
 .cxx/
@@ -13,3 +14,6 @@
 *.jks
 
 keystore.properties
+
+# APKs compilados para instalar a mano
+/salida/

@@ -52,5 +52,60 @@ object ServerApi {
         throw last
     }
 
+    /**
+     * POST de formulario a la última dirección que respondió, leyendo la
+     * respuesta línea a línea (streaming SSE de RUFFS). [onLine] devuelve false
+     * para dejar de leer. Devuelve el código HTTP.
+     */
+    suspend fun postFormStream(
+        ctx: Context, path: String, fields: Map<String, String>, timeoutMs: Int = 300_000,
+        headers: Map<String, String> = emptyMap(),
+        onLine: (String) -> Boolean,
+    ): Int = withContext(Dispatchers.IO) {
+        val base = ServerConfig.lastGood(ctx) ?: ServerConfig.servers(ctx).firstOrNull()
+            ?: throw IllegalStateException("Sin servidor configurado")
+        val body = fields.entries.joinToString("&") {
+            java.net.URLEncoder.encode(it.key, "UTF-8") + "=" + java.net.URLEncoder.encode(it.value, "UTF-8")
+        }.toByteArray()
+        val conn = (URL(base + path).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 10_000
+            readTimeout = timeoutMs
+            requestMethod = "POST"
+            doOutput = true
+            instanceFollowRedirects = false
+            useCaches = false
+            setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+            setRequestProperty("Accept", "text/event-stream, application/json")
+            cookie(base)?.let { setRequestProperty("Cookie", it) }
+            for ((k, v) in headers) setRequestProperty(k, v)
+        }
+        try {
+            conn.outputStream.use { it.write(body) }
+            val code = conn.responseCode
+            if (code == 401 || code == 403) throw NotSignedIn()
+            val stream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: return@withContext code)
+            stream.bufferedReader().use { r ->
+                while (true) {
+                    val line = r.readLine() ?: break
+                    if (!onLine(line)) break
+                }
+            }
+            code
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /** POST sin cuerpo que devuelve JSON (p. ej. /api/companion/watch/session). */
+    suspend fun postJson(ctx: Context, path: String): JSONObject = withContext(Dispatchers.IO) {
+        var text = ""
+        val code = postFormStream(ctx, path, emptyMap(), 15_000) { text += it + "\n"; true }
+        if (code !in 200..299) {
+            val detail = runCatching { JSONObject(text).optString("detail") }.getOrNull()
+            throw IllegalStateException(detail?.ifBlank { null } ?: "HTTP $code")
+        }
+        JSONObject(text)
+    }
+
     private fun cookie(base: String): String? = runCatching { CookieManager.getInstance().getCookie(base) }.getOrNull()
 }

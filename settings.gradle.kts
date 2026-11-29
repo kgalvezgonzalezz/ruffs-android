@@ -33,3 +33,4 @@ plugins {
 rootProject.name = "RUFFS"
 
 include(":app")
+include(":wear")   // app para relojes con Wear OS

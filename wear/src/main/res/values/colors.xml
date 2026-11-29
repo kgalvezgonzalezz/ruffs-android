@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Colores del tema Prisma (el predeterminado de RUFFS) -->
+<resources>
+    <color name="prisma_bg">#06071A</color>
+    <color name="prisma_fg">#E9EBFF</color>
+    <color name="prisma_panel">#0D0F26</color>
+    <color name="prisma_border">#272B55</color>
+    <color name="prisma_violet">#8B5CFF</color>
+    <color name="prisma_cyan">#19E6FF</color>
+    <color name="prisma_muted">#9AA0D0</color>
+    <color name="prisma_error">#FF8AA8</color>
+</resources>
