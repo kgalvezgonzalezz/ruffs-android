@@ -3,6 +3,8 @@ package com.ruffs.companion
 import android.content.Context
 import android.webkit.CookieManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -52,6 +54,27 @@ object ServerApi {
         throw last
     }
 
+    /** GET a la última dirección que respondió; devuelve solo el código HTTP. */
+    suspend fun getCode(ctx: Context, path: String, timeoutMs: Int = 8000): Int = withContext(Dispatchers.IO) {
+        val base = ServerConfig.lastGood(ctx) ?: ServerConfig.servers(ctx).firstOrNull()
+            ?: throw IllegalStateException("Sin servidor configurado")
+        val conn = (URL(base + path).openConnection() as HttpURLConnection).apply {
+            connectTimeout = timeoutMs
+            readTimeout = timeoutMs
+            instanceFollowRedirects = false
+            useCaches = false
+            setRequestProperty("Accept", "application/json")
+            cookie(base)?.let { setRequestProperty("Cookie", it) }
+        }
+        try {
+            val code = conn.responseCode
+            if (code == 401 || code == 403) throw NotSignedIn()
+            code
+        } finally {
+            conn.disconnect()
+        }
+    }
+
     /**
      * POST de formulario a la última dirección que respondió, leyendo la
      * respuesta línea a línea (streaming SSE de RUFFS). [onLine] devuelve false
@@ -79,6 +102,9 @@ object ServerApi {
             cookie(base)?.let { setRequestProperty("Cookie", it) }
             for ((k, v) in headers) setRequestProperty(k, v)
         }
+        // Si cancelan la tarea (p. ej. Android para el trabajo), cortar la conexión:
+        // la lectura está bloqueada y si no, el hilo seguiría esperando minutos.
+        val onCancel = coroutineContext.job.invokeOnCompletion { if (it != null) runCatching { conn.disconnect() } }
         try {
             conn.outputStream.use { it.write(body) }
             val code = conn.responseCode
@@ -87,11 +113,13 @@ object ServerApi {
             stream.bufferedReader().use { r ->
                 while (true) {
                     val line = r.readLine() ?: break
+                    ensureActive()
                     if (!onLine(line)) break
                 }
             }
             code
         } finally {
+            onCancel.dispose()
             conn.disconnect()
         }
     }

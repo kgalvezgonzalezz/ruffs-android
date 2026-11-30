@@ -19,8 +19,8 @@ android {
     applicationId = "com.ruffs.companion"
     minSdk = 26
     targetSdk = 36
-    versionCode = 5
-    versionName = "1.4"
+    versionCode = 6
+    versionName = "1.5"
 
     // Palabra de activación sin conexión (Vosk): solo los procesadores de teléfonos
     // reales y del emulador de 64 bits.

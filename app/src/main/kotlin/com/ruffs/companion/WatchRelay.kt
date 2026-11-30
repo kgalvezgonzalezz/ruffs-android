@@ -23,15 +23,19 @@ import com.google.android.gms.tasks.Tasks
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.DataOutputStream
 import java.io.File
+import java.io.IOException
 import java.util.Locale
 import kotlin.coroutines.resume
 
@@ -72,35 +76,111 @@ object WatchRelay {
     const val CHANNEL_AUDIO = "/ruffs/audio/"
     private const val MAX_ANSWER = 4000
     private const val KEEP_RESULTS = 15
-    private const val WORKING_MAX_MS = 10 * 60_000L
+    private const val WORKING_MAX_MS = 15 * 60_000L
+    private const val RECOVER_MAX_MS = 12 * 60_000L
+
+    /** Preguntas que un trabajo está atendiendo ahora mismo en este proceso. */
+    private val active: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("ruffs_watch", Context.MODE_PRIVATE)
 
     // ── Responder ─────────────────────────────────────────────────────────────
-    /** Responde una pregunta; [reply] recibe (ruta, texto). */
-    suspend fun answer(ctx: Context, question: String, reply: (String, String) -> Unit) {
+    /**
+     * Responde una pregunta; [reply] recibe (ruta, texto). [onSent] se llama
+     * con el chat justo antes de mandarla a RUFFS. Con [resumeSid] la pregunta
+     * ya se había mandado (Android cortó el trabajo a medias): no se vuelve a
+     * preguntar, se espera a que RUFFS termine y se lee la respuesta del chat.
+     */
+    suspend fun answer(
+        ctx: Context, question: String, resumeSid: String? = null,
+        onSent: (String) -> Unit = {}, reply: (String, String) -> Unit,
+    ) {
         val text = question.trim()
         if (text.isEmpty()) { reply(PATH_ERROR, "No te escuché. Prueba otra vez."); return }
         if (!ServerConfig.isConfigured(ctx)) {
             reply(PATH_ERROR, "Configura tu RUFFS en la app del teléfono."); return
         }
         try {
-            reply(PATH_STATUS, "Pensando…")
-            var sid = prefs(ctx).getString("session", null) ?: newSession(ctx)
-            var result = ask(ctx, sid, text, reply)
-            if (result == null) {           // el chat «Reloj» ya no existe: crear otro
-                sid = newSession(ctx)
-                result = ask(ctx, sid, text, reply)
+            val result = resumeSid?.let { recover(ctx, it, text, reply) } ?: run {
+                reply(PATH_STATUS, "Pensando…")
+                var sid = prefs(ctx).getString("session", null) ?: newSession(ctx)
+                var r = sendAndRead(ctx, sid, text, onSent, reply)
+                if (r == null) {           // el chat «Reloj» ya no existe: crear otro
+                    sid = newSession(ctx)
+                    r = sendAndRead(ctx, sid, text, onSent, reply)
+                }
+                r
             }
             val clean = cleanAnswer(result ?: "")
             if (clean.isBlank()) reply(PATH_ERROR, "RUFFS no devolvió respuesta. Mira el chat «Reloj» en el teléfono.")
             else reply(PATH_ANSWER, clean.take(MAX_ANSWER))
+        } catch (e: CancellationException) {
+            throw e                         // Android paró el trabajo: se retoma, no es un error
         } catch (e: ServerApi.NotSignedIn) {
             reply(PATH_ERROR, "Inicia sesión en RUFFS en la app del teléfono.")
         } catch (e: Exception) {
             Log.w(TAG, "falló: ${e.message}")
             reply(PATH_ERROR, "No pude hablar con RUFFS: ${e.message ?: "sin conexión"}")
         }
+    }
+
+    /** Manda la pregunta y lee la respuesta; si la conexión se corta a medias,
+     *  RUFFS sigue trabajando en tu PC: se espera y se lee del chat. */
+    private suspend fun sendAndRead(
+        ctx: Context, sid: String, text: String, onSent: (String) -> Unit, reply: (String, String) -> Unit,
+    ): String? {
+        onSent(sid)
+        return try {
+            ask(ctx, sid, text, reply)
+        } catch (e: IOException) {
+            Log.w(TAG, "se cortó la conexión (${e.message}); leyendo la respuesta del chat")
+            recover(ctx, sid, text, reply) ?: throw e
+        }
+    }
+
+    /**
+     * La respuesta de [question] en el chat [sid]: espera a que RUFFS termine
+     * (sigue trabajando aunque nadie esté escuchando) y la lee del historial.
+     * null = la pregunta nunca llegó a RUFFS.
+     */
+    private suspend fun recover(ctx: Context, sid: String, question: String, reply: (String, String) -> Unit): String? {
+        val until = System.currentTimeMillis() + RECOVER_MAX_MS
+        var notFound = 0
+        reply(PATH_STATUS, "Terminando la respuesta…")
+        while (System.currentTimeMillis() < until) {
+            val running = try { ServerApi.getCode(ctx, "/api/chat/stream_status/$sid") }
+                catch (e: ServerApi.NotSignedIn) { throw e } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+            if (running == 404) {           // ya terminó: leer el chat
+                val h = try { ServerApi.getJson(ctx, "/api/history/$sid", 15_000).optJSONArray("history") }
+                    catch (e: ServerApi.NotSignedIn) { throw e } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+                if (h != null) {
+                    val a = answerAfter(h, question)
+                    // "" = aún no se guarda la respuesta; null = la pregunta no está
+                    if (!a.isNullOrBlank()) return a
+                    if (++notFound >= 3) return a
+                }
+            }
+            delay(4000)
+        }
+        throw IllegalStateException("RUFFS sigue trabajando. Mira el chat «Reloj» en el teléfono.")
+    }
+
+    /** La última respuesta de RUFFS después de la pregunta (la última vez que
+     *  aparece); "" si no respondió nada; null si la pregunta no está. */
+    private fun answerAfter(h: JSONArray, question: String): String? {
+        val q = question.trim()
+        var at = -1
+        for (i in h.length() - 1 downTo maxOf(0, h.length() - 40)) {
+            val m = h.optJSONObject(i) ?: continue
+            if (m.optString("role") == "user" && m.optString("content").trim().let { it == q || it.contains(q) }) { at = i; break }
+        }
+        if (at < 0) return null
+        var last = ""
+        for (i in at + 1 until h.length()) {
+            val m = h.optJSONObject(i) ?: continue
+            if (m.optString("role") == "assistant" && m.optString("content").isNotBlank()) last = m.optString("content")
+        }
+        return last
     }
 
     private suspend fun newSession(ctx: Context): String {
@@ -116,6 +196,7 @@ object WatchRelay {
         val sb = StringBuilder()
         var errorText: String? = null
         var lastStatus = ""
+        var finished = false
         val tz = java.util.TimeZone.getDefault()
         val code = ServerApi.postFormStream(
             ctx, "/api/chat_stream", mapOf("message" to text, "session" to sid, "mode" to "agent"),
@@ -124,7 +205,7 @@ object WatchRelay {
         ) { line ->
             if (!line.startsWith("data:")) return@postFormStream true
             val data = line.removePrefix("data:").trim()
-            if (data == "[DONE]") return@postFormStream false
+            if (data == "[DONE]") { finished = true; return@postFormStream false }
             val j = runCatching { JSONObject(data) }.getOrNull() ?: return@postFormStream true
             when {
                 j.has("error") -> errorText = j.optString("error")
@@ -140,6 +221,8 @@ object WatchRelay {
         }
         if (code == 404) return null
         if (code !in 200..299) throw IllegalStateException(errorText ?: "HTTP $code")
+        // RUFFS siempre termina con [DONE]: sin él, la conexión se cortó a medias
+        if (!finished && errorText == null) throw IOException("la respuesta se cortó")
         if (sb.isBlank() && errorText != null) throw IllegalStateException(errorText)
         return sb.toString()
     }
@@ -179,8 +262,14 @@ object WatchRelay {
         prefs(ctx).edit().putString("results", all.toString()).apply()
     }
 
-    private fun markWorking(ctx: Context, id: String, status: String) =
-        putResult(ctx, id, JSONObject().put("state", "working").put("status", status))
+    /** Conserva la pregunta y el chat (para retomar si Android corta el trabajo). */
+    @Synchronized
+    private fun markWorking(ctx: Context, id: String, status: String, extra: Map<String, String> = emptyMap()) {
+        val r = results(ctx).optJSONObject(id)?.takeIf { it.optString("state") == "working" } ?: JSONObject()
+        r.put("state", "working").put("status", status)
+        for ((k, v) in extra) r.put(k, v)
+        putResult(ctx, id, r)
+    }
 
     private fun markDone(ctx: Context, id: String, path: String, text: String) =
         putResult(ctx, id, JSONObject().put("state", "done").put("path", path).put("text", text))
@@ -208,7 +297,8 @@ object WatchRelay {
             PATH_ASK -> {
                 val prev = results(ctx).optJSONObject(id)
                 if (prev?.optString("state") == "done") { resend(ctx, nodeId, id, prev); return }  // repetido
-                markWorking(ctx, id, "Pensando…")
+                if (prev?.optString("state") == "working" && id in active) return       // ya se está respondiendo
+                markWorking(ctx, id, "Pensando…", mapOf("q" to j.optString("text")))
                 enqueue(ctx, "watch-ask-$id", AskWorker::class.java, workDataOf("id" to id, "text" to j.optString("text"), "node" to nodeId))
             }
             PATH_FETCH -> {
@@ -218,7 +308,15 @@ object WatchRelay {
                     r.optString("state") == "done" -> resend(ctx, nodeId, id, r)
                     System.currentTimeMillis() - r.optLong("at") > WORKING_MAX_MS ->
                         send(ctx, nodeId, PATH_ERROR, body(id, "Se cortó la respuesta. Vuelve a preguntar."))
-                    else -> send(ctx, nodeId, PATH_STATUS, body(id, r.optString("status").ifBlank { "Pensando…" }))
+                    else -> {
+                        send(ctx, nodeId, PATH_STATUS, body(id, r.optString("status").ifBlank { "Pensando…" }))
+                        // Nadie la está atendiendo (Android cortó el trabajo o cerró la
+                        // app): retomarla ya, sin esperar a que Android lo reprograme.
+                        if (id !in active && r.has("q")) {
+                            Log.i(TAG, "retomando $id")
+                            enqueue(ctx, "watch-ask-$id", AskWorker::class.java, workDataOf("id" to id, "text" to r.optString("q"), "node" to nodeId))
+                        }
+                    }
                 }
             }
             PATH_PING -> runBlocking {
@@ -287,11 +385,25 @@ object WatchRelay {
             val ctx = applicationContext
             val id = inputData.getString("id") ?: return Result.success()
             val node = inputData.getString("node") ?: return Result.success()
-            val prev = results(ctx).optJSONObject(id)
-            if (prev?.optString("state") == "done") { resend(ctx, node, id, prev); return Result.success() }
-            answer(ctx, inputData.getString("text").orEmpty()) { path, text ->
-                if (path == PATH_STATUS) markWorking(ctx, id, text) else markDone(ctx, id, path, text)
-                send(ctx, node, path, body(id, text))
+            // Si el trabajo anterior (cortado) aún está soltando la pregunta, esperarlo un poco
+            var mine = active.add(id)
+            repeat(20) { if (!mine) { delay(500); mine = active.add(id) } }
+            if (!mine) return Result.retry()
+            try {
+                val prev = results(ctx).optJSONObject(id)
+                if (prev?.optString("state") == "done") { resend(ctx, node, id, prev); return Result.success() }
+                // ¿Ya se había mandado a RUFFS antes de que Android cortara el trabajo?
+                val resume = prev?.optString("sid")?.takeIf { prev.optString("state") == "working" && it.isNotBlank() }
+                if (resume != null) Log.i(TAG, "retomando $id: leyendo la respuesta del chat")
+                answer(
+                    ctx, inputData.getString("text").orEmpty().ifBlank { prev?.optString("q").orEmpty() }, resume,
+                    onSent = { sid -> markWorking(ctx, id, "Pensando…", mapOf("sid" to sid)) },
+                ) { path, text ->
+                    if (path == PATH_STATUS) markWorking(ctx, id, text) else markDone(ctx, id, path, text)
+                    send(ctx, node, path, body(id, text))
+                }
+            } finally {
+                active.remove(id)
             }
             return Result.success()
         }
